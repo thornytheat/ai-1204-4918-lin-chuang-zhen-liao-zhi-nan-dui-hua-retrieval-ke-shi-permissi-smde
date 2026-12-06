@@ -26,7 +26,12 @@ REGISTERED_ROUTES: tuple[dict[str, str], ...] = (
     {"method": "POST", "path": "/api/search/hybrid", "description": "M4 ACL+revocation pre-filtered BM25+dense RRF hybrid search"},
     {"method": "POST", "path": "/api/editions/register", "description": "M5 register guideline edition with overlap quarantine"},
     {"method": "POST", "path": "/api/editions/revoke", "description": "M5 revoke guideline edition with optimistic locking"},
+    {"method": "POST", "path": "/api/editions/succession", "description": "M5 atomic old->new takeover: truncate old window, enable successor, emit change receipt"},
+    {"method": "POST", "path": "/api/editions/promote-quarantine", "description": "M5 promote quarantined edition to official ACTIVE with atomic conflict-old closure and receipt"},
     {"method": "GET", "path": "/api/editions/snapshot", "description": "M5 inspect active/revoked editions at query timestamp"},
+    {"method": "POST", "path": "/api/acl/permissions/change", "description": "M3 version-checked department permission entry change with stale-submission rejection and receipt"},
+    {"method": "GET", "path": "/api/acl/entry", "description": "M3 inspect department permission entry optimistic version state"},
+    {"method": "GET", "path": "/api/change-receipts", "description": "M8 list edition succession / quarantine promotion / ACL change result receipts"},
     {"method": "POST", "path": "/api/evidence/rerank", "description": "M6 calibrated cross-rerank with OOD abstention and citations"},
     {"method": "POST", "path": "/api/qa/ask", "description": "Full M1-M7 multi-turn doctor Q&A returning traceable receipt"},
     {"method": "GET", "path": "/api/ledger/receipts", "description": "M7 list persisted Q&A evidence receipts and interceptions"},
@@ -139,10 +144,99 @@ def dispatch(
         status_code = 200 if mut.accepted else (404 if mut.status_code == "EDITION_NOT_FOUND" else 409)
         return status_code, mut.to_dict()
 
+    if verb == "POST" and route == "/api/editions/succession":
+        if "old_edition_id" not in body or "expected_old_row_version" not in body:
+            return 400, {"error": "old_edition_id and expected_old_row_version are required"}
+        successor_record = None
+        if isinstance(body.get("successor"), dict):
+            try:
+                successor_record = GuidelineEditionRecord.from_dict(body["successor"])
+            except (KeyError, ValueError) as exc:
+                return 400, {"error": f"Invalid successor edition payload: {exc}"}
+        try:
+            outcome = pipe.succeed_edition(
+                old_edition_id=str(body["old_edition_id"]),
+                expected_old_row_version=int(body["expected_old_row_version"]),
+                successor=successor_record,
+                successor_edition_id=(
+                    str(body["successor_edition_id"]) if body.get("successor_edition_id") else None
+                ),
+                expected_successor_row_version=(
+                    int(body["expected_successor_row_version"])
+                    if body.get("expected_successor_row_version") is not None
+                    else None
+                ),
+                cutover_at=(str(body["cutover_at"]) if body.get("cutover_at") else None),
+                mode=str(body.get("mode", "AUTO")),
+                actor=str(body.get("actor", "system")),
+                reason=str(body.get("reason", "Atomic old->new edition succession")),
+            )
+        except (ValueError, TypeError) as exc:
+            return 400, {"error": f"Invalid succession request: {exc}"}
+        return (200 if outcome["accepted"] else 409), outcome
+
+    if verb == "POST" and route == "/api/editions/promote-quarantine":
+        if "expected_old_row_version" not in body:
+            return 400, {"error": "expected_old_row_version is required"}
+        successor_record = None
+        if isinstance(body.get("successor"), dict):
+            try:
+                successor_record = GuidelineEditionRecord.from_dict(body["successor"])
+            except (KeyError, ValueError) as exc:
+                return 400, {"error": f"Invalid successor edition payload: {exc}"}
+        try:
+            outcome = pipe.promote_quarantine(
+                conflict_id=(str(body["conflict_id"]) if body.get("conflict_id") else None),
+                candidate_edition_id=(
+                    str(body["candidate_edition_id"]) if body.get("candidate_edition_id") else None
+                ),
+                old_edition_id=(str(body["old_edition_id"]) if body.get("old_edition_id") else None),
+                expected_old_row_version=int(body["expected_old_row_version"]),
+                expected_candidate_row_version=(
+                    int(body["expected_candidate_row_version"])
+                    if body.get("expected_candidate_row_version") is not None
+                    else None
+                ),
+                successor=successor_record,
+                cutover_at=(str(body["cutover_at"]) if body.get("cutover_at") else None),
+                mode=str(body.get("mode", "AUTO")),
+                actor=str(body.get("actor", "governance-admin")),
+                reason=str(body.get("reason", "Quarantined edition promoted to official")),
+            )
+        except (ValueError, TypeError) as exc:
+            return 400, {"error": f"Invalid quarantine promotion request: {exc}"}
+        return (200 if outcome["accepted"] else 409), outcome
+
     if verb == "GET" and route == "/api/editions/snapshot":
         ts = (query_params.get("timestamp") or ["2026-06-15T12:00:00Z"])[0]
         snap = pipe.edition_hub.snapshot_at(ts)
         return 200, snap.to_dict()
+
+    if verb == "POST" and route == "/api/acl/permissions/change":
+        if "expected_entry_version" not in body or not isinstance(body.get("rules"), list):
+            return 400, {"error": "expected_entry_version and rules[] are required"}
+        try:
+            outcome = pipe.change_department_permissions(
+                body["rules"],
+                entry_id=str(body.get("entry_id", pipe.acl_entry_id)),
+                expected_entry_version=int(body["expected_entry_version"]),
+                actor=str(body.get("actor", "system")),
+                reason=str(body.get("reason", "Department permission entry change")),
+            )
+        except (KeyError, ValueError) as exc:
+            return 400, {"error": f"Invalid ACL permission change payload: {exc}"}
+        return (200 if outcome["accepted"] else 409), outcome
+
+    if verb == "GET" and route == "/api/acl/entry":
+        entry_id = (query_params.get("entry_id") or [pipe.acl_entry_id])[0]
+        entry = pipe.acl.get_acl_entry(entry_id)
+        return 200, {"entry_id": entry_id, "entry": entry, "acl_digest": pipe.acl.compute_acl_digest()}
+
+    if verb == "GET" and route == "/api/change-receipts":
+        kind = (query_params.get("kind") or [None])[0]
+        limit = int((query_params.get("limit") or ["50"])[0])
+        receipts = pipe.list_change_receipts(change_kind=kind, limit=limit)
+        return 200, {"receipt_count": len(receipts), "change_kind": kind, "receipts": receipts}
 
     if verb == "POST" and route == "/api/evidence/rerank":
         doctor = DoctorIdentity.from_dict(body.get("doctor") or {})

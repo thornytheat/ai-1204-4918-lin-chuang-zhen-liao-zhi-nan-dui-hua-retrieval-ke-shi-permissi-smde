@@ -55,6 +55,7 @@ class AclRule:
     max_rank: str = "CHIEF"
     clearance_levels: tuple[str, ...] = ("PUBLIC",)
     description: str = ""
+    row_version: int = 1
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "AclRule":
@@ -72,6 +73,7 @@ class AclRule:
             max_rank=str(raw.get("max_rank", "CHIEF")).upper(),
             clearance_levels=levels,
             description=str(raw.get("description", "")),
+            row_version=int(raw.get("row_version", 1)),
         )
 
     def canonical_dict(self) -> dict[str, Any]:
@@ -85,6 +87,9 @@ class AclRule:
             "max_rank": self.max_rank,
             "clearance_levels": list(self.clearance_levels),
         }
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
 
 
 @dataclass(frozen=True)
@@ -153,4 +158,54 @@ class AclPrefilterResult:
             "denied_count": len(self.denied_decisions),
             "allowed_resource_ids": list(self.allowed_resource_ids),
             "denied_decisions": [d.to_dict() for d in self.denied_decisions],
+        }
+
+
+@dataclass(frozen=True)
+class AclPermissionChangeResult:
+    """Result of a version-checked department permission entry change with its receipt."""
+
+    accepted: bool
+    status_code: str
+    entry_id: str
+    entry_version: int
+    acl_digest: str
+    detail: str = ""
+    receipt: dict[str, Any] | None = None
+    current_entry_version: int | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "accepted": self.accepted,
+            "status_code": self.status_code,
+            "entry_id": self.entry_id,
+            "entry_version": self.entry_version,
+            "acl_digest": self.acl_digest,
+            "detail": self.detail,
+            "current_entry_version": self.current_entry_version,
+            "receipt": self.receipt,
+        }
+
+
+@dataclass(frozen=True)
+class AclRuleMutationResult:
+    """Result of a single ACL rule optimistic-lock mutation (per-rule row_version)."""
+
+    accepted: bool
+    status_code: str
+    rule_id: str
+    row_version: int
+    acl_digest: str
+    detail: str = ""
+    receipt: dict[str, Any] | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "accepted": self.accepted,
+            "status_code": self.status_code,
+            "rule_id": self.rule_id,
+            "row_version": self.row_version,
+            "acl_digest": self.acl_digest,
+            "detail": self.detail,
+            "receipt": self.receipt,
         }

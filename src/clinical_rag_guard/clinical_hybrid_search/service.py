@@ -121,13 +121,27 @@ class ClinicalHybridSearchService:
 
         active_set = set(snapshot.active_edition_ids)
         revoked_set = set(snapshot.revoked_edition_ids)
+        quarantined_set = set(snapshot.quarantined_edition_ids)
         suppressed: list[SuppressedCandidate] = []
         active_clauses: list[ClauseSpan] = []
 
-        # Step 1: Hard revocation & effective-window pre-filter BEFORE any scoring
+        # Step 1: Hard revocation & effective-window pre-filter BEFORE any scoring.
+        # Quarantined editions are held by the version-governance isolation regardless of
+        # ACL clearance: even content a doctor is authorized for never enters the pool.
         for clause in self._clauses:
             if clause.edition_id in active_set:
                 active_clauses.append(clause)
+            elif clause.edition_id in quarantined_set:
+                reason = "EDITION_QUARANTINED_PREFILTER"
+                suppressed.append(
+                    SuppressedCandidate(
+                        clause_id=clause.clause_id,
+                        edition_id=clause.edition_id,
+                        suppression_stage="EDITION_REVOCATION_PREFILTER",
+                        reason_code=reason,
+                        detail=f"Edition {clause.edition_id} is quarantined and excluded from official Q&A",
+                    )
+                )
             else:
                 reason = "EDITION_REVOKED_PREFILTER" if clause.edition_id in revoked_set else "EDITION_OUT_OF_WINDOW"
                 suppressed.append(

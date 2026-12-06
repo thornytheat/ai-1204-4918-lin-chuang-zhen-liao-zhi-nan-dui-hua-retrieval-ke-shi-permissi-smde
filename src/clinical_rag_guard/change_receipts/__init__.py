@@ -1,0 +1,58 @@
+"""M8 cross-cutting change receipt ledger and deterministic succession/quarantine adjudication."""
+
+from clinical_rag_guard.change_receipts.adjudicator import (
+    SuccessionAdjudicationError,
+    SuccessionRuling,
+    adjudicate_succession_window,
+)
+from clinical_rag_guard.change_receipts.contracts import (
+    CHANGE_KIND_ACL_PERMISSION_CHANGE,
+    CHANGE_KIND_ACL_RULE_CHANGE,
+    CHANGE_KIND_EDITION_SUCCESSION,
+    CHANGE_KIND_QUARANTINE_INTAKE,
+    CHANGE_KIND_QUARANTINE_PROMOTION,
+    CROSS_SHIFT_POINT_IN_TIME,
+    MODE_AUTO,
+    MODE_EARLY_CUTOVER,
+    MODE_SCHEDULED_EXPIRY,
+    STATUS_ACL_CHANGE_COMMITTED,
+    STATUS_PROMOTION_COMMITTED,
+    STATUS_SCHEDULED_SUCCESSION_COMMITTED,
+    STATUS_SUCCESSION_COMMITTED,
+    VERDICT_COMMITTED,
+    VERDICT_QUARANTINED,
+    VERDICT_REJECTED,
+    VERDICT_ROLLED_BACK,
+    ChangeReceipt,
+    ChangeResultReceipt,
+    VersionChangeReceipt,
+)
+from clinical_rag_guard.change_receipts.service import ChangeReceiptService, ChangeReceiptStore
+
+__all__ = [
+    "ChangeReceipt",
+    "ChangeResultReceipt",
+    "VersionChangeReceipt",
+    "ChangeReceiptService",
+    "ChangeReceiptStore",
+    "SuccessionAdjudicationError",
+    "SuccessionRuling",
+    "adjudicate_succession_window",
+    "CHANGE_KIND_ACL_PERMISSION_CHANGE",
+    "CHANGE_KIND_ACL_RULE_CHANGE",
+    "CHANGE_KIND_EDITION_SUCCESSION",
+    "CHANGE_KIND_QUARANTINE_INTAKE",
+    "CHANGE_KIND_QUARANTINE_PROMOTION",
+    "CROSS_SHIFT_POINT_IN_TIME",
+    "MODE_AUTO",
+    "MODE_EARLY_CUTOVER",
+    "MODE_SCHEDULED_EXPIRY",
+    "STATUS_ACL_CHANGE_COMMITTED",
+    "STATUS_PROMOTION_COMMITTED",
+    "STATUS_SCHEDULED_SUCCESSION_COMMITTED",
+    "STATUS_SUCCESSION_COMMITTED",
+    "VERDICT_COMMITTED",
+    "VERDICT_QUARANTINED",
+    "VERDICT_REJECTED",
+    "VERDICT_ROLLED_BACK",
+]

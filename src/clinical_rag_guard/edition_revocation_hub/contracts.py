@@ -85,6 +85,7 @@ class EditionMutationResult:
     edition_digest: str
     conflicts: tuple[EditionOverlapConflict, ...] = field(default_factory=tuple)
     detail: str = ""
+    receipt: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -95,6 +96,46 @@ class EditionMutationResult:
             "edition_digest": self.edition_digest,
             "conflicts": [c.to_dict() for c in self.conflicts],
             "detail": self.detail,
+            "receipt": self.receipt,
+        }
+
+
+@dataclass(frozen=True)
+class SuccessionResult:
+    """Result of an atomic old->new edition takeover or quarantine-to-official promotion.
+
+    A committed result carries the adjudicated ruling, the change receipt, and the
+    refreshed old/successor records. A rejected/rolled-back result leaves the complete
+    old edition intact and still carries a REJECTED/ROLLED_BACK change receipt.
+    """
+
+    accepted: bool
+    status_code: str
+    edition_id: str
+    old_edition_id: str
+    row_version: int
+    old_row_version: int
+    edition_digest: str
+    detail: str = ""
+    ruling: dict[str, Any] | None = None
+    receipt: dict[str, Any] | None = None
+    old_edition: dict[str, Any] | None = None
+    successor_edition: dict[str, Any] | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "accepted": self.accepted,
+            "status_code": self.status_code,
+            "edition_id": self.edition_id,
+            "old_edition_id": self.old_edition_id,
+            "row_version": self.row_version,
+            "old_row_version": self.old_row_version,
+            "edition_digest": self.edition_digest,
+            "detail": self.detail,
+            "ruling": self.ruling,
+            "receipt": self.receipt,
+            "old_edition": self.old_edition,
+            "successor_edition": self.successor_edition,
         }
 
 

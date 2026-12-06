@@ -17,10 +17,12 @@ from clinical_rag_guard.clinical_rag_ledger import (
     ClinicalRagLedgerService,
     LedgerPolicyConfig,
 )
+from clinical_rag_guard.change_receipts import ChangeReceiptService
 from clinical_rag_guard.core.guideline_wal_db import GuidelineWalDb, load_clinical_policy
 from clinical_rag_guard.dept_acl_prefilter import (
     DeptAclPrefilterService,
     DoctorIdentity,
+    AclRule,
 )
 from clinical_rag_guard.dialogue_coref_resolver import (
     CorefConfig,
@@ -77,11 +79,15 @@ class ClinicalRagPipeline:
             deny_overrides_allow=bool(acl_cfg.get("deny_overrides_allow_at_same_priority", True)),
         )
         rev_cfg = self.policy.get("revocation", {})
+        gov_cfg = self.policy.get("change_governance", {})
         self.edition_hub = EditionRevocationHubService(
             self.db,
             code_version=str(rev_cfg.get("code_version", "clinical-rag-guard-0.1.0")),
             block_overlap_editions=bool(rev_cfg.get("block_overlap_editions", True)),
+            default_takeover_mode=str(gov_cfg.get("default_takeover_mode", "AUTO")),
         )
+        self.change_receipts = ChangeReceiptService(self.db)
+        self.acl_entry_id = str(gov_cfg.get("acl_entry_id", "DEPT_ACL_DEFAULT"))
         self.hybrid_search = ClinicalHybridSearchService(
             acl_service=self.acl,
             edition_hub=self.edition_hub,
@@ -142,6 +148,158 @@ class ClinicalRagPipeline:
             )
             clauses.extend(report.clauses)
         return self.hybrid_search.index_clauses(clauses)
+
+    # ------------------------------------------------------------------
+    # Change governance: atomic succession / quarantine promotion / ACL versioning
+    # ------------------------------------------------------------------
+
+    def succeed_edition(self, **kwargs: Any) -> dict[str, Any]:
+        """Execute an atomic old->new succession and re-index on commit."""
+        result = self.edition_hub.succeed_edition(**kwargs)
+        if result.accepted:
+            self.rebuild_clause_index()
+        return result.to_dict()
+
+    def promote_quarantine(self, **kwargs: Any) -> dict[str, Any]:
+        """Promote a quarantined edition to official ACTIVE via the atomic succession flow."""
+        result = self.edition_hub.promote_quarantined_edition(**kwargs)
+        if result.accepted:
+            self.rebuild_clause_index()
+        return result.to_dict()
+
+    def change_department_permissions(self, rules: list[Any], **kwargs: Any) -> dict[str, Any]:
+        """Version-checked atomic department permission entry change with receipt."""
+        parsed = [rule if isinstance(rule, AclRule) else AclRule.from_dict(rule) for rule in rules]
+        result = self.acl.change_department_permissions(parsed, **kwargs)
+        return result.to_dict()
+
+    def list_change_receipts(
+        self,
+        change_kind: str | None = None,
+        limit: int = 50,
+        *,
+        verdict: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """List persisted change result receipts."""
+        return self.change_receipts.list_receipts(change_kind=change_kind, limit=limit, verdict=verdict)
+
+    def run_change_governance_demo(self) -> dict[str, Any]:
+        """Scripted end-to-end demonstration of succession, quarantine promotion, and ACL locking."""
+        boot = self.bootstrap_sample_corpus()
+        checks: list[dict[str, Any]] = []
+
+        draft = GuidelineEditionRecord(
+            edition_id="GL-CARD-AF-2026-GOVERN",
+            guideline_code="GL-CARD-AF",
+            title="心房颤动抗凝指南2026治理接替版",
+            department="CARDIOLOGY",
+            clearance_level="DEPT_INTERNAL",
+            effective_from="2026-01-01T00:00:00Z",
+            effective_until="2026-12-31T00:00:00Z",
+            status="ACTIVE",
+            row_version=1,
+            body=(
+                "1.1 非瓣膜性房颤优先使用2026版NOAC方案。\n"
+                "1.2 CrCl 15-49 mL/min 利伐沙班减量至15mg qd；CrCl<15 禁用。"
+            ),
+        )
+        intake = self.edition_hub.register_edition(draft)
+        checks.append(
+            {
+                "step": "QUARANTINE_INTAKE",
+                "accepted": intake.accepted,
+                "status_code": intake.status_code,
+                "candidate_persisted_quarantined": self.edition_hub.get_edition(draft.edition_id) is not None
+                and self.edition_hub.get_edition(draft.edition_id).status == "QUARANTINED",
+                "receipt_id": (intake.receipt or {}).get("receipt_id"),
+            }
+        )
+
+        promote = self.promote_quarantine(
+            candidate_edition_id=draft.edition_id,
+            expected_old_row_version=1,
+            expected_candidate_row_version=1,
+            cutover_at="2026-07-01T00:00:00Z",
+            actor="governance-admin",
+            reason="2026版房颤规范经裁定提前接替，截断2025版有效期并立切",
+        )
+        checks.append(
+            {
+                "step": "QUARANTINE_PROMOTION_EARLY_CUTOVER",
+                "accepted": promote["accepted"],
+                "status_code": promote["status_code"],
+                "mode": (promote["ruling"] or {}).get("mode"),
+                "cutover_at": (promote["ruling"] or {}).get("cutover_at"),
+                "old_status": (promote["old_edition"] or {}).get("status"),
+                "old_effective_until": (promote["old_edition"] or {}).get("effective_until"),
+                "successor_status": (promote["successor_edition"] or {}).get("status"),
+                "conflicts_remaining": len(self.edition_hub.list_overlap_quarantine()),
+                "receipt_id": (promote["receipt"] or {}).get("receipt_id"),
+            }
+        )
+
+        stale_replay = self.succeed_edition(
+            old_edition_id="GL-CARD-AF-2025-V2",
+            expected_old_row_version=1,
+            successor_edition_id=draft.edition_id,
+            expected_successor_row_version=2,
+            cutover_at="2026-08-01T00:00:00Z",
+            reason="陈旧客户端重放旧版本号接替",
+        )
+        checks.append(
+            {
+                "step": "STALE_SUCCESSION_REJECTED",
+                "accepted": stale_replay["accepted"],
+                "status_code": stale_replay["status_code"],
+                "old_remains_superseded_v2": (stale_replay["old_edition"] or {}).get("row_version") == 2,
+                "receipt_id": (stale_replay["receipt"] or {}).get("receipt_id"),
+            }
+        )
+
+        acl_rules = json.loads(
+            (self.sample_dir / "department_acl_policies.json").read_text(encoding="utf-8")
+        )["rules"]
+        acl_first = self.change_department_permissions(
+            acl_rules,
+            entry_id=self.acl_entry_id,
+            expected_entry_version=0,
+            actor="acl-admin",
+            reason="科室权限入口首次版本化发布",
+        )
+        checks.append(
+            {
+                "step": "ACL_ENTRY_V1_COMMITTED",
+                "accepted": acl_first["accepted"],
+                "status_code": acl_first["status_code"],
+                "entry_version": acl_first["entry_version"],
+                "receipt_id": (acl_first["receipt"] or {}).get("receipt_id"),
+            }
+        )
+        acl_stale = self.change_department_permissions(
+            acl_rules,
+            entry_id=self.acl_entry_id,
+            expected_entry_version=0,
+            actor="acl-stale-client",
+            reason="并发陈旧提交",
+        )
+        checks.append(
+            {
+                "step": "ACL_STALE_SUBMISSION_BLOCKED",
+                "accepted": acl_stale["accepted"],
+                "status_code": acl_stale["status_code"],
+                "current_entry_version": acl_stale["current_entry_version"],
+                "receipt_id": (acl_stale["receipt"] or {}).get("receipt_id"),
+            }
+        )
+
+        receipts = self.list_change_receipts(limit=100)
+        return {
+            "mode": "change_governance_demo",
+            "bootstrap": boot,
+            "checks": checks,
+            "receipt_count": len(receipts),
+            "receipts": receipts,
+        }
 
     def ask_dialogue(
         self,
@@ -369,6 +527,74 @@ class ClinicalRagPipeline:
                         "revoked_edition_absent_after_revoke": str(evt["edition_id"]) not in after_editions,
                     }
                 )
+            elif etype == "PROMOTE_QUARANTINE":
+                outcome = self.promote_quarantine(
+                    conflict_id=evt.get("conflict_id"),
+                    candidate_edition_id=evt.get("candidate_edition_id"),
+                    old_edition_id=evt.get("old_edition_id"),
+                    expected_old_row_version=int(evt["expected_old_row_version"]),
+                    expected_candidate_row_version=(
+                        int(evt["expected_candidate_row_version"])
+                        if evt.get("expected_candidate_row_version") is not None
+                        else None
+                    ),
+                    cutover_at=evt.get("cutover_at"),
+                    mode=str(evt.get("mode", "AUTO")),
+                    actor=str(evt.get("actor", "governance-admin")),
+                    reason=str(evt.get("reason", "隔离转正")),
+                )
+                lifecycle_checks.append(
+                    {
+                        "event_id": evt["event_id"],
+                        "status_code": outcome["status_code"],
+                        "accepted": outcome["accepted"],
+                        "mode": (outcome.get("ruling") or {}).get("mode"),
+                        "cutover_at": (outcome.get("ruling") or {}).get("cutover_at"),
+                        "old_status": (outcome.get("old_edition") or {}).get("status"),
+                        "receipt_id": (outcome.get("receipt") or {}).get("receipt_id"),
+                        "quarantine_conflicts_remaining": len(self.edition_hub.list_overlap_quarantine()),
+                    }
+                )
+            elif etype == "SUCCESSION_STALE_REPLAY":
+                outcome = self.succeed_edition(
+                    old_edition_id=str(evt["old_edition_id"]),
+                    expected_old_row_version=int(evt["expected_old_row_version"]),
+                    successor_edition_id=str(evt["successor_edition_id"]),
+                    expected_successor_row_version=(
+                        int(evt["expected_successor_row_version"])
+                        if evt.get("expected_successor_row_version") is not None
+                        else None
+                    ),
+                    cutover_at=evt.get("cutover_at"),
+                    reason=str(evt.get("reason", "陈旧接替提交")),
+                )
+                lifecycle_checks.append(
+                    {
+                        "event_id": evt["event_id"],
+                        "status_code": outcome["status_code"],
+                        "accepted": outcome["accepted"],
+                        "old_row_version": outcome.get("old_row_version"),
+                        "receipt_id": (outcome.get("receipt") or {}).get("receipt_id"),
+                    }
+                )
+            elif etype == "ACL_VERSIONED_CHANGE":
+                acl_outcome = self.change_department_permissions(
+                    [AclRule.from_dict(r) for r in evt["rules"]],
+                    entry_id=str(evt.get("entry_id", self.acl_entry_id)),
+                    expected_entry_version=int(evt["expected_entry_version"]),
+                    actor=str(evt.get("actor", "acl-admin")),
+                    reason=str(evt.get("reason", "科室权限版本化变更")),
+                )
+                lifecycle_checks.append(
+                    {
+                        "event_id": evt["event_id"],
+                        "status_code": acl_outcome["status_code"],
+                        "accepted": acl_outcome["accepted"],
+                        "entry_version": acl_outcome["entry_version"],
+                        "current_entry_version": acl_outcome.get("current_entry_version"),
+                        "receipt_id": (acl_outcome.get("receipt") or {}).get("receipt_id"),
+                    }
+                )
 
         return {
             "mode": "degraded",
@@ -405,10 +631,69 @@ def _build_parser() -> argparse.ArgumentParser:
     rev_p.add_argument("--expected-version", type=int, required=True)
     rev_p.add_argument("--reason", default="Manual clinical safety revocation")
 
+    suc_p = sub.add_parser(
+        "succeed",
+        help="Atomically close the old edition and enable the successor (new/old generation takeover)",
+    )
+    suc_p.add_argument("--old-edition-id", required=True)
+    suc_p.add_argument("--expected-old-version", type=int, required=True)
+    suc_p.add_argument("--successor-edition-id", default="")
+    suc_p.add_argument("--expected-successor-version", type=int, default=None)
+    suc_p.add_argument("--successor-json", default="", help="Inline JSON payload of the successor edition")
+    suc_p.add_argument("--successor-file", default="", help="Path to a JSON file with the successor edition")
+    suc_p.add_argument("--cutover-at", default="", help="Adjudicated cutover instant (UTC ISO); defaults to successor effective_from")
+    suc_p.add_argument("--mode", default="AUTO", choices=["AUTO", "EARLY_CUTOVER", "SCHEDULED_EXPIRY"])
+    suc_p.add_argument("--actor", default="cli-governance")
+    suc_p.add_argument("--reason", default="CLI atomic succession")
+
+    pro_p = sub.add_parser("promote", help="Promote a quarantined edition to official ACTIVE with atomic old closure")
+    pro_p.add_argument("--conflict-id", default="")
+    pro_p.add_argument("--candidate-edition-id", default="")
+    pro_p.add_argument("--old-edition-id", default="")
+    pro_p.add_argument("--expected-old-version", type=int, required=True)
+    pro_p.add_argument("--expected-candidate-version", type=int, default=None)
+    pro_p.add_argument("--successor-json", default="")
+    pro_p.add_argument("--successor-file", default="")
+    pro_p.add_argument("--cutover-at", default="")
+    pro_p.add_argument("--mode", default="AUTO", choices=["AUTO", "EARLY_CUTOVER", "SCHEDULED_EXPIRY"])
+    pro_p.add_argument("--actor", default="cli-governance")
+    pro_p.add_argument("--reason", default="CLI quarantine promotion")
+
+    acl_p = sub.add_parser("acl-change", help="Version-checked department permission entry change with receipt")
+    acl_p.add_argument("--entry-id", default="DEPT_ACL_DEFAULT")
+    acl_p.add_argument("--expected-version", type=int, required=True)
+    acl_p.add_argument("--rules-json", default="", help='Inline JSON list of ACL rules (or {"rules": [...]})')
+    acl_p.add_argument("--rules-file", default="", help="Path to JSON file with ACL rules")
+    acl_p.add_argument("--actor", default="cli-acl-admin")
+    acl_p.add_argument("--reason", default="CLI department permission change")
+
+    chg_p = sub.add_parser("change-receipts", help="List/export version change result receipts")
+    chg_p.add_argument("--kind", default="")
+    chg_p.add_argument("--limit", type=int, default=50)
+    chg_p.add_argument("--export-json", default="")
+
+    sub.add_parser("governance-demo", help="Run scripted succession, quarantine promotion, and ACL locking demo")
+
     led_p = sub.add_parser("ledger", help="Inspect persisted Q&A evidence receipts and optionally export JSON")
     led_p.add_argument("--limit", type=int, default=20)
     led_p.add_argument("--export-json", default="")
     return parser
+
+
+def _load_json_arg(inline: str, file_path: str, *, label: str) -> Any:
+    """Load a JSON payload from an inline string or a file path."""
+    if file_path:
+        return json.loads(Path(file_path).read_text(encoding="utf-8"))
+    if inline:
+        return json.loads(inline)
+    raise SystemExit(f"{label} requires --{label.replace('_', '-')}-json or --{label.replace('_', '-')}-file")
+
+
+def _successor_from_args(args: argparse.Namespace) -> GuidelineEditionRecord | None:
+    if args.successor_file or args.successor_json:
+        raw = _load_json_arg(args.successor_json, args.successor_file, label="successor")
+        return GuidelineEditionRecord.from_dict(raw)
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -449,6 +734,77 @@ def main(argv: list[str] | None = None) -> int:
             reason=args.reason,
         )
         payload = {"mode": "revoke", "mutation": mut.to_dict()}
+    elif args.command == "succeed":
+        pipeline.bootstrap_sample_corpus()
+        successor = _successor_from_args(args)
+        payload = {
+            "mode": "succeed",
+            "succession": pipeline.succeed_edition(
+                old_edition_id=args.old_edition_id,
+                expected_old_row_version=args.expected_old_version,
+                successor=successor,
+                successor_edition_id=args.successor_edition_id or None,
+                expected_successor_row_version=args.expected_successor_version,
+                cutover_at=args.cutover_at or None,
+                mode=args.mode,
+                actor=args.actor,
+                reason=args.reason,
+            ),
+        }
+    elif args.command == "promote":
+        pipeline.bootstrap_sample_corpus()
+        successor = _successor_from_args(args)
+        payload = {
+            "mode": "promote-quarantine",
+            "promotion": pipeline.promote_quarantine(
+                conflict_id=args.conflict_id or None,
+                candidate_edition_id=args.candidate_edition_id or None,
+                old_edition_id=args.old_edition_id or None,
+                expected_old_row_version=args.expected_old_version,
+                expected_candidate_row_version=args.expected_candidate_version,
+                successor=successor,
+                cutover_at=args.cutover_at or None,
+                mode=args.mode,
+                actor=args.actor,
+                reason=args.reason,
+            ),
+        }
+    elif args.command == "acl-change":
+        pipeline.bootstrap_sample_corpus()
+        raw_rules = _load_json_arg(args.rules_json, args.rules_file, label="rules")
+        if isinstance(raw_rules, dict):
+            raw_rules = raw_rules.get("rules", [])
+        payload = {
+            "mode": "acl-change",
+            "change": pipeline.change_department_permissions(
+                raw_rules,
+                entry_id=args.entry_id,
+                expected_entry_version=args.expected_version,
+                actor=args.actor,
+                reason=args.reason,
+            ),
+        }
+    elif args.command == "governance-demo":
+        payload = pipeline.run_change_governance_demo()
+    elif args.command == "change-receipts":
+        if args.db == ":memory:":
+            payload = pipeline.run_change_governance_demo()
+            payload["mode"] = "change-receipts-demo"
+        else:
+            receipts = pipeline.list_change_receipts(
+                change_kind=args.kind or None, limit=args.limit
+            )
+            payload = {
+                "mode": "change-receipts",
+                "receipt_count": len(receipts),
+                "change_kind": args.kind or None,
+                "receipts": receipts,
+            }
+            if args.export_json:
+                summary = pipeline.change_receipts.export_receipts_json(
+                    args.export_json, change_kind=args.kind or None, limit=max(args.limit * 10, 200)
+                )
+                payload["export"] = summary
     elif args.command == "ledger":
         if args.db == ":memory:":
             pipeline.run_demo_suite()

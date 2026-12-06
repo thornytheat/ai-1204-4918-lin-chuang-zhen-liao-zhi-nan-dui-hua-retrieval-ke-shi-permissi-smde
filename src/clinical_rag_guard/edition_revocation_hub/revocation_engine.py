@@ -96,13 +96,24 @@ def check_optimistic_lock_version(current_version: int, expected_version: int) -
 
 
 def classify_edition_at_timestamp(edition: GuidelineEditionRecord, query_dt: dt.datetime) -> str:
-    """Classify an edition at query_dt using half-open [effective_from, effective_until) semantics."""
+    """Classify an edition at query_dt using half-open [effective_from, effective_until) semantics.
+
+    Lifecycle status rules:
+
+    * ``REVOKED`` is a global safety kill and is never active at any timestamp.
+    * ``QUARANTINED`` is held outside the official pool until explicit promotion.
+    * ``SUPERSEDED`` marks a closed succession source whose validity was truncated to the
+      adjudicated cutover. Its *truncated* half-open window still governs point-in-time
+      questions at/before the cutover (so cross-shift follow-ups do not flip basis
+      mid-window); after ``effective_until`` it classifies as ``OUT_OF_WINDOW``.
+    * ``ACTIVE`` editions are classified purely by their window.
+    """
     if edition.status == "REVOKED":
         return "REVOKED"
     if edition.status == "QUARANTINED":
         return "QUARANTINED"
-    if edition.status == "SUPERSEDED":
-        return "REVOKED"
+    # ACTIVE editions and succession-closed SUPERSEDED sources are both governed by
+    # their (possibly truncated) half-open window at the query timestamp.
     start_dt, end_dt = validate_half_open_window(edition.effective_from, edition.effective_until)
     if start_dt <= query_dt < end_dt:
         return "ACTIVE"

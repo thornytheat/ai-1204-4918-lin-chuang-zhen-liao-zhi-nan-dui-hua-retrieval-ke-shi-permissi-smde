@@ -72,6 +72,8 @@ def classify_interception_events(
             kind = "ACL_DENIED"
         elif sup.reason_code == "EDITION_REVOKED_PREFILTER":
             kind = "REVOKED_EDITION_BLOCKED"
+        elif sup.reason_code == "EDITION_QUARANTINED_PREFILTER":
+            kind = "QUARANTINED_EDITION_BLOCKED"
         else:
             kind = "OUT_OF_WINDOW_BLOCKED"
         counts[kind] += 1
@@ -92,6 +94,7 @@ def classify_interception_events(
     summary_counts = {
         "ACL_DENIED": counts.get("ACL_DENIED", 0),
         "REVOKED_EDITION_BLOCKED": counts.get("REVOKED_EDITION_BLOCKED", 0),
+        "QUARANTINED_EDITION_BLOCKED": counts.get("QUARANTINED_EDITION_BLOCKED", 0),
         "OUT_OF_WINDOW_BLOCKED": counts.get("OUT_OF_WINDOW_BLOCKED", 0),
         "TOTAL_SUPPRESSED": len(events),
     }

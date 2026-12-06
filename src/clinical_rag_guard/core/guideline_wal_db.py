@@ -84,6 +84,35 @@ CREATE TABLE IF NOT EXISTS audit_interception_events (
     detail TEXT NOT NULL,
     recorded_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS version_change_receipts (
+    receipt_id TEXT PRIMARY KEY,
+    change_kind TEXT NOT NULL,
+    target_key TEXT NOT NULL,
+    actor TEXT NOT NULL DEFAULT 'system',
+    mode TEXT NOT NULL DEFAULT '',
+    verdict TEXT NOT NULL,
+    status_code TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    expected_versions_json TEXT NOT NULL DEFAULT '{}',
+    before_state_json TEXT NOT NULL DEFAULT '{}',
+    after_state_json TEXT NOT NULL DEFAULT '{}',
+    adjudication_json TEXT NOT NULL DEFAULT '{}',
+    receipt_payload_json TEXT NOT NULL,
+    receipt_digest TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_change_receipts_kind_created
+    ON version_change_receipts (change_kind, created_at);
+
+CREATE TABLE IF NOT EXISTS dept_acl_entry_state (
+    entry_id TEXT PRIMARY KEY,
+    entry_version INTEGER NOT NULL DEFAULT 1,
+    acl_digest TEXT NOT NULL DEFAULT '',
+    updated_by TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+);
 """
 
 
@@ -174,6 +203,12 @@ def load_clinical_policy(policy_path: str | Path | None = None) -> dict[str, Any
             "block_overlap_editions": True,
             "code_version": "clinical-rag-guard-0.1.0",
         },
+        "change_governance": {
+            "default_takeover_mode": "AUTO",
+            "cross_shift_basis_policy": "POINT_IN_TIME_HALF_OPEN_WINDOW",
+            "emit_change_receipt": True,
+            "acl_entry_id": "DEPT_ACL_DEFAULT",
+        },
         "reranker": {
             "initial_temperature": 1.45,
             "logit_shift": 0.25,
@@ -218,6 +253,16 @@ class GuidelineWalDb:
     def _init_schema(self) -> None:
         with self.transaction() as conn:
             conn.executescript(SCHEMA_SQL)
+            self._migrate_schema(conn)
+
+    @staticmethod
+    def _migrate_schema(conn: sqlite3.Connection) -> None:
+        """Apply additive schema migrations to databases created by earlier snapshots."""
+        acl_columns = {row["name"] for row in conn.execute("PRAGMA table_info(dept_acl_rules)").fetchall()}
+        if "row_version" not in acl_columns:
+            conn.execute(
+                "ALTER TABLE dept_acl_rules ADD COLUMN row_version INTEGER NOT NULL DEFAULT 1"
+            )
 
     @contextlib.contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:

@@ -30,6 +30,12 @@
     "block_overlap_editions": true,
     "code_version": "clinical-rag-guard-0.1.0"
   },
+  "change_governance": {
+    "default_takeover_mode": "AUTO",
+    "cross_shift_basis_policy": "POINT_IN_TIME_HALF_OPEN_WINDOW",
+    "emit_change_receipt": true,
+    "acl_entry_id": "DEPT_ACL_DEFAULT"
+  },
   "reranker": {
     "initial_temperature": 1.45,
     "logit_shift": 0.25,
