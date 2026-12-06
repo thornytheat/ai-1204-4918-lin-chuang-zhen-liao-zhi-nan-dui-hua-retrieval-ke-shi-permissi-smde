@@ -1,0 +1,37 @@
+{
+  "events": [
+    {
+      "event_id": "EVT-OVERLAP-001",
+      "event_type": "REGISTER_OVERLAP_CANDIDATE",
+      "edition": {
+        "edition_id": "GL-CARD-AF-2026-DRAFT",
+        "guideline_code": "GL-CARD-AF",
+        "title": "心房颤动抗凝指南冲突草案（重叠窗口测试）",
+        "department": "CARDIOLOGY",
+        "clearance_level": "DEPT_INTERNAL",
+        "effective_from": "2026-01-01T00:00:00Z",
+        "effective_until": "2026-12-31T00:00:00Z",
+        "status": "ACTIVE",
+        "row_version": 1
+      },
+      "expected_outcome": "EDITION_WINDOW_OVERLAP"
+    },
+    {
+      "event_id": "EVT-STALE-LOCK-002",
+      "event_type": "OPTIMISTIC_LOCK_STALE_UPDATE",
+      "edition_id": "GL-CARD-AF-2025-V2",
+      "expected_row_version": 0,
+      "new_status": "REVOKED",
+      "reason": "模拟陈旧客户端携带过期版本号尝试覆盖",
+      "expected_outcome": "STALE_VERSION_CONFLICT"
+    },
+    {
+      "event_id": "EVT-REVOKE-LIVE-003",
+      "event_type": "REVOKE_EDITION",
+      "edition_id": "GL-ENDO-T2DM-2025-V2",
+      "expected_row_version": 1,
+      "reason": "药监安全通告临时废止该修订本并要求立即失效检索缓存",
+      "expected_outcome": "REVOKED_AND_CACHE_INVALIDATED"
+    }
+  ]
+}

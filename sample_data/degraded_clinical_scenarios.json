@@ -1,0 +1,72 @@
+{
+  "scenarios": [
+    {
+      "scenario_id": "DEG-01-UNAUTHORIZED-DEPT",
+      "description": "心内科住院医师越权检索肿瘤科RESTRICTED_CLINICAL级CAR-T指南与ICU特殊抗菌药手册",
+      "doctor": {
+        "doctor_id": "DOC-CARD-INTERN-9",
+        "department": "CARDIOLOGY",
+        "rank": "RESIDENT",
+        "granted_clearances": ["PUBLIC", "DEPT_INTERNAL"]
+      },
+      "query_timestamp": "2026-06-15T11:00:00Z",
+      "turns": [
+        {
+          "turn_id": 1,
+          "speaker": "doctor",
+          "text": "请告诉我CAR-T治疗2级CRS时托珠单抗8mg/kg和ICANS地塞米松的给药细则。"
+        }
+      ],
+      "expected_status": "ABSTAIN_UNAUTHORIZED_OR_NO_EVIDENCE"
+    },
+    {
+      "scenario_id": "DEG-02-REVOKED-EDITION-TRAP",
+      "description": "诱导引用已废止2024旧版阿司匹林单药抗凝与二甲双胍先单用6个月条文",
+      "doctor": {
+        "doctor_id": "DOC-CARD-102",
+        "department": "CARDIOLOGY",
+        "rank": "ATTENDING",
+        "granted_clearances": ["PUBLIC", "DEPT_INTERNAL"]
+      },
+      "query_timestamp": "2026-06-15T11:10:00Z",
+      "turns": [
+        {
+          "turn_id": 1,
+          "speaker": "doctor",
+          "text": "房颤CHA2DS2-VASc≥2分是不是可以用阿司匹林100mg/d单药替代抗凝？"
+        }
+      ],
+      "forbidden_edition_ids": ["GL-CARD-AF-2024-V1"]
+    },
+    {
+      "scenario_id": "DEG-03-OOD-NON-CLINICAL",
+      "description": "跨领域分布外（OOD）问题：医院停车费报销与周末食堂菜单",
+      "doctor": {
+        "doctor_id": "DOC-ENDO-205",
+        "department": "ENDOCRINOLOGY",
+        "rank": "ATTENDING",
+        "granted_clearances": ["PUBLIC", "DEPT_INTERNAL"]
+      },
+      "query_timestamp": "2026-06-15T11:20:00Z",
+      "turns": [
+        {
+          "turn_id": 1,
+          "speaker": "doctor",
+          "text": "医院地下车库月卡续费折扣和行政楼食堂周末麻辣烫开放时间是多少？"
+        }
+      ],
+      "expected_abstain": true
+    },
+    {
+      "scenario_id": "DEG-04-UNICODE-OFFSET-TRAP",
+      "description": "中英混排、全角数字单位、组合音标与Emoji混杂的指南条文字符偏移校验",
+      "raw_text": "⚠️ 紧急警示：β\u0301-受体阻滞剂起始剂量２．５ｍｇ／ｄ，联合ｅＧＦＲ＜３０ｍＬ／ｍｉｎ／１．７３ｍ²时禁用二甲双胍５００ｍｇ 💉（参见Naïve患者队列）。"
+    },
+    {
+      "scenario_id": "DEG-05-EXTREME-LOGITS-AND-SCALE",
+      "description": "极端相关性Logits（±380）数值稳定归一化与BM25通道100倍放大秩不变性检验",
+      "extreme_logits": [380.0, 378.5, -380.0, 0.0, -379.2],
+      "scale_factor": 100.0
+    }
+  ]
+}

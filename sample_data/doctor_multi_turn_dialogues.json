@@ -1,0 +1,76 @@
+{
+  "dialogues": [
+    {
+      "session_id": "DLG-CARD-001",
+      "doctor": {
+        "doctor_id": "DOC-CARD-102",
+        "department": "CARDIOLOGY",
+        "rank": "ATTENDING",
+        "granted_clearances": ["PUBLIC", "DEPT_INTERNAL"]
+      },
+      "query_timestamp": "2026-06-15T09:30:00Z",
+      "turns": [
+        {
+          "turn_id": 1,
+          "speaker": "doctor",
+          "text": "患者78岁男性，非瓣膜性房颤，CHA2DS2-VASc 4分，当前在用利伐沙班。"
+        },
+        {
+          "turn_id": 2,
+          "speaker": "doctor",
+          "text": "如果他的CrCl降到38 mL/min，它应该怎么减量？能不能改回阿司匹林单药？"
+        }
+      ],
+      "expected_active_edition": "GL-CARD-AF-2025-V2",
+      "forbidden_revoked_edition": "GL-CARD-AF-2024-V1"
+    },
+    {
+      "session_id": "DLG-ENDO-002",
+      "doctor": {
+        "doctor_id": "DOC-ENDO-205",
+        "department": "ENDOCRINOLOGY",
+        "rank": "RESIDENT",
+        "granted_clearances": ["PUBLIC", "DEPT_INTERNAL"]
+      },
+      "query_timestamp": "2026-06-15T10:15:00Z",
+      "turns": [
+        {
+          "turn_id": 1,
+          "speaker": "doctor",
+          "text": "一位2型糖尿病合并慢性肾脏病患者，目前口服二甲双胍。"
+        },
+        {
+          "turn_id": 2,
+          "speaker": "doctor",
+          "text": "当eGFR降到28 mL/min/1.73m²时，该药还能继续用吗？优先加什么护肾药物？"
+        }
+      ],
+      "expected_active_edition": "GL-ENDO-T2DM-2025-V2",
+      "forbidden_revoked_edition": "GL-ENDO-T2DM-2024-V1"
+    },
+    {
+      "session_id": "DLG-ONCO-003",
+      "doctor": {
+        "doctor_id": "DOC-ONCO-301",
+        "department": "ONCOLOGY",
+        "rank": "CHIEF",
+        "granted_clearances": ["PUBLIC", "DEPT_INTERNAL", "RESTRICTED_CLINICAL"]
+      },
+      "query_timestamp": "2026-06-15T14:20:00Z",
+      "turns": [
+        {
+          "turn_id": 1,
+          "speaker": "doctor",
+          "text": "CAR-T回输后第4天出现2级CRS伴低血压。"
+        },
+        {
+          "turn_id": 2,
+          "speaker": "doctor",
+          "text": "托珠单抗的给药剂量和24小时上限是多少？若合并ICANS怎么办？"
+        }
+      ],
+      "expected_active_edition": "GL-ONCO-CAR-T-2025-V2",
+      "forbidden_revoked_edition": ""
+    }
+  ]
+}

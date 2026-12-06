@@ -1,0 +1,46 @@
+{
+  "policy_version": "2026.12.1",
+  "splitter": {
+    "max_clause_chars": 260,
+    "min_clause_chars": 24,
+    "preserve_dosage_spans": true
+  },
+  "coref": {
+    "max_history_turns": 6,
+    "max_expanded_terms": 8
+  },
+  "acl": {
+    "default_effect": "DENY",
+    "deny_overrides_allow_at_same_priority": true,
+    "clearance_order": ["PUBLIC", "DEPT_INTERNAL", "RESTRICTED_CLINICAL", "CONTROLLED_DRUG"]
+  },
+  "hybrid_search": {
+    "bm25_k1": 1.5,
+    "bm25_b": 0.75,
+    "rrf_k": 60,
+    "lexical_weight": 0.55,
+    "dense_weight": 0.45,
+    "ips_decay_alpha": 0.65,
+    "ips_min_propensity": 0.15,
+    "dense_dim": 64,
+    "top_k": 8
+  },
+  "revocation": {
+    "enforce_half_open_windows": true,
+    "block_overlap_editions": true,
+    "code_version": "clinical-rag-guard-0.1.0"
+  },
+  "reranker": {
+    "initial_temperature": 1.45,
+    "logit_shift": 0.25,
+    "abstain_confidence_threshold": 0.56,
+    "ood_distance_threshold": 0.82,
+    "min_lexical_grounding_ratio": 0.16,
+    "max_citations_per_answer": 4
+  },
+  "ledger": {
+    "require_zero_revoked_citations": true,
+    "require_zero_unauthorized_citations": true,
+    "atomic_export_indent": 2
+  }
+}

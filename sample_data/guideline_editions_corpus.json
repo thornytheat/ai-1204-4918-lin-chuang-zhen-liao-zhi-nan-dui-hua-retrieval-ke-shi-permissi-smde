@@ -1,0 +1,89 @@
+{
+  "corpus_id": "hospital_guidelines_2026Q4",
+  "editions": [
+    {
+      "edition_id": "GL-CARD-AF-2024-V1",
+      "guideline_code": "GL-CARD-AF",
+      "title": "心房颤动抗凝与节律控制诊疗指南（2024旧版）",
+      "department": "CARDIOLOGY",
+      "clearance_level": "DEPT_INTERNAL",
+      "effective_from": "2024-01-01T00:00:00Z",
+      "effective_until": "2025-06-01T00:00:00Z",
+      "status": "REVOKED",
+      "revocation_reason": "2025版已调整老年低体重人群利伐沙班减量阈值并废止阿司匹林单药抗凝推荐",
+      "row_version": 2,
+      "historical_exposure_rank": 1,
+      "body": "1.1 非瓣膜性房颤卒中预防：CHA2DS2-VASc评分≥2分患者可考虑华法林（INR目标2.0-3.0）或阿司匹林１００ｍｇ／ｄ单药替代方案。\n1.2 利伐沙班常规剂量为２０ｍｇ qd；CrCl 15-49 mL/min 时减量至 15mg qd，不区分年龄与体重。"
+    },
+    {
+      "edition_id": "GL-CARD-AF-2025-V2",
+      "guideline_code": "GL-CARD-AF",
+      "title": "心房颤动抗凝与节律控制诊疗指南（2025修订版）",
+      "department": "CARDIOLOGY",
+      "clearance_level": "DEPT_INTERNAL",
+      "effective_from": "2025-06-01T00:00:00Z",
+      "effective_until": "2027-12-31T00:00:00Z",
+      "status": "ACTIVE",
+      "revocation_reason": "",
+      "row_version": 1,
+      "historical_exposure_rank": 3,
+      "body": "1.1 非瓣膜性房颤抗凝推荐：CHA2DS2-VASc评分男性≥2分或女性≥3分者，优先选择NOAC（利伐沙班、阿哌沙班或达比加群），明确禁止仅使用阿司匹林单药预防房颤血栓栓塞。\n1.2 利伐沙班剂量调整：CrCl≥50 mL/min 予 20mg qd 随餐服用；CrCl 15-49 mL/min 减量至 15mg qd；合并高出血风险（HAS-BLED≥3分）或体重≤60kg且年龄≥80岁者需每3个月复查肾功能与血红蛋白。\n1.3 急诊转复与心室率控制：血流动力学不稳定者立即同步直流电复律；稳定患者可选β受体阻滞剂或地尔硫䓬控制静息心室率至<110次/分。"
+    },
+    {
+      "edition_id": "GL-ENDO-T2DM-2024-V1",
+      "guideline_code": "GL-ENDO-T2DM",
+      "title": "2型糖尿病综合管理临床指南（2024旧版）",
+      "department": "ENDOCRINOLOGY",
+      "clearance_level": "PUBLIC",
+      "effective_from": "2024-01-01T00:00:00Z",
+      "effective_until": "2025-09-01T00:00:00Z",
+      "status": "REVOKED",
+      "revocation_reason": "新版已将合并ASCVD/CKD患者SGLT2i与GLP-1RA提前至独立于HbA1c基线的一线联合推荐",
+      "row_version": 2,
+      "historical_exposure_rank": 1,
+      "body": "2.1 初诊2型糖尿病无论是否合并心肾疾病，均须先单用二甲双胍５００ｍｇ bid 观察6个月，HbA1c≥7.5%再考虑加用SGLT2i。"
+    },
+    {
+      "edition_id": "GL-ENDO-T2DM-2025-V2",
+      "guideline_code": "GL-ENDO-T2DM",
+      "title": "2型糖尿病综合管理临床指南（2025修订版）",
+      "department": "ENDOCRINOLOGY",
+      "clearance_level": "PUBLIC",
+      "effective_from": "2025-09-01T00:00:00Z",
+      "effective_until": "2027-12-31T00:00:00Z",
+      "status": "ACTIVE",
+      "revocation_reason": "",
+      "row_version": 1,
+      "historical_exposure_rank": 2,
+      "body": "2.1 合并ASCVD或慢性肾脏病（eGFR 20-60 mL/min/1.73m²、UACR≥30 mg/g）的2型糖尿病患者，独立于HbA1c基线水平，首选启用具有心肾获益证据的SGLT2i（恩格列净 10mg qd 或达格列净 10mg qd）或GLP-1RA。\n2.2 二甲双胍肾功能限制：eGFR 45-59 mL/min/1.73m²时可继续原剂量并每3-6个月监测eGFR；eGFR 30-44 mL/min/1.73m²时减量至≤1000mg/d且不新启；⚠️ eGFR<30 mL/min/1.73m²禁用二甲双胍，以防乳酸酸中毒。"
+    },
+    {
+      "edition_id": "GL-ONCO-CAR-T-2025-V2",
+      "guideline_code": "GL-ONCO-CART",
+      "title": "肿瘤血液科CAR-T细胞治疗CRS毒性分级与托珠单抗管控规范（2025版）",
+      "department": "ONCOLOGY",
+      "clearance_level": "RESTRICTED_CLINICAL",
+      "effective_from": "2025-03-01T00:00:00Z",
+      "effective_until": "2027-12-31T00:00:00Z",
+      "status": "ACTIVE",
+      "revocation_reason": "",
+      "row_version": 1,
+      "historical_exposure_rank": 4,
+      "body": "3.1 细胞因子释放综合征（CRS）2级及以上：出现低血压需单药升压或低氧需低流量鼻导管吸氧时，立即静滴托珠单抗 8mg/kg（单次上限800mg），必要时每8小时重复，24小时内不超过3剂。\n3.2 合并ICANS神经毒性2级及以上：首选地塞米松 10mg iv q6h 联合脑水肿监护，单用托珠单抗不可穿透血脑屏障缓解孤立ICANS。"
+    },
+    {
+      "edition_id": "GL-ICU-SEPSIS-2025-V2",
+      "guideline_code": "GL-ICU-SEPSIS",
+      "title": "重症医学科脓毒性休克早期复苏与抗菌药物管控手册（2025版）",
+      "department": "ICU",
+      "clearance_level": "CONTROLLED_DRUG",
+      "effective_from": "2025-01-01T00:00:00Z",
+      "effective_until": "2027-12-31T00:00:00Z",
+      "status": "ACTIVE",
+      "revocation_reason": "",
+      "row_version": 1,
+      "historical_exposure_rank": 2,
+      "body": "4.1 脓毒性休克1小时集束化处置：识别休克后1小时内完成血培养采样并静脉启用广谱抗菌药物；去甲肾上腺素作为一线升压药，目标平均动脉压MAP≥65 mmHg。\n4.2 液体复苏与碳青霉烯类管控：初始3小时内按30 mL/kg输注平衡晶体液并动态评估乳酸清除率；美罗培南 1g iv q8h 延长输注3小时需副主任医师及以上抗菌药物权限审批。"
+    }
+  ]
+}

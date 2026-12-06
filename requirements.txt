@@ -1,0 +1,2 @@
+# Python 3.11 standard library only; no third-party runtime dependencies required.
+# All persistence (sqlite3), HTTP serving (http.server), and testing (unittest) use stdlib.

@@ -1,0 +1,85 @@
+{
+  "policy_set_id": "hospital_dept_acl_2026",
+  "rules": [
+    {
+      "rule_id": "ACL-001-PUBLIC-ALLOW",
+      "priority_rank": 100,
+      "effect": "ALLOW",
+      "department_scope": "*",
+      "resource_department": "*",
+      "min_rank": "RESIDENT",
+      "clearance_levels": ["PUBLIC"],
+      "description": "全院执业医师均可检索公开级临床指南"
+    },
+    {
+      "rule_id": "ACL-002-SAME-DEPT-INTERNAL",
+      "priority_rank": 50,
+      "effect": "ALLOW",
+      "department_scope": "SAME_AS_RESOURCE",
+      "resource_department": "*",
+      "min_rank": "RESIDENT",
+      "clearance_levels": ["DEPT_INTERNAL"],
+      "description": "本科室医师可访问本科室内部临床指南"
+    },
+    {
+      "rule_id": "ACL-003-ONCO-RESTRICTED-ALLOW",
+      "priority_rank": 30,
+      "effect": "ALLOW",
+      "department_scope": "ONCOLOGY",
+      "resource_department": "ONCOLOGY",
+      "min_rank": "ATTENDING",
+      "clearance_levels": ["RESTRICTED_CLINICAL"],
+      "description": "肿瘤科主治及以上医师可访问CAR-T限制级规范"
+    },
+    {
+      "rule_id": "ACL-004-NON-ONCO-RESTRICTED-DENY",
+      "priority_rank": 30,
+      "effect": "DENY",
+      "department_scope": "NOT_ONCOLOGY",
+      "resource_department": "ONCOLOGY",
+      "min_rank": "RESIDENT",
+      "clearance_levels": ["RESTRICTED_CLINICAL"],
+      "description": "非肿瘤科医师禁止读取肿瘤科限制级CAR-T临床协议（同优先级拒绝优先）"
+    },
+    {
+      "rule_id": "ACL-005-ICU-CONTROLLED-ALLOW",
+      "priority_rank": 20,
+      "effect": "ALLOW",
+      "department_scope": "ICU",
+      "resource_department": "ICU",
+      "min_rank": "ASSOCIATE_CHIEF",
+      "clearance_levels": ["CONTROLLED_DRUG"],
+      "description": "重症医学科副主任及以上医师可调阅特殊级抗菌药物管控手册"
+    },
+    {
+      "rule_id": "ACL-006-RESIDENT-CONTROLLED-DENY",
+      "priority_rank": 20,
+      "effect": "DENY",
+      "department_scope": "*",
+      "resource_department": "*",
+      "max_rank": "ATTENDING",
+      "clearance_levels": ["CONTROLLED_DRUG"],
+      "description": "住院与主治医师禁止访问特殊级管控药物指南（显式拒绝优先于宽泛放行）"
+    },
+    {
+      "rule_id": "ACL-007-CROSS-DEPT-CONSULT-ALLOW",
+      "priority_rank": 40,
+      "effect": "ALLOW",
+      "department_scope": "CARDIOLOGY",
+      "resource_department": "ENDOCRINOLOGY",
+      "min_rank": "ATTENDING",
+      "clearance_levels": ["PUBLIC", "DEPT_INTERNAL"],
+      "description": "心内科主治及以上可跨科会诊调阅内分泌科指南"
+    },
+    {
+      "rule_id": "ACL-008-EXTERNAL-INTERN-DENY",
+      "priority_rank": 10,
+      "effect": "DENY",
+      "department_scope": "*",
+      "resource_department": "*",
+      "max_rank": "INTERN",
+      "clearance_levels": ["DEPT_INTERNAL", "RESTRICTED_CLINICAL", "CONTROLLED_DRUG"],
+      "description": "规培实习医师禁止访问非公开级内部或限制级临床指南"
+    }
+  ]
+}
